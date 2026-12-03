@@ -1,0 +1,30 @@
+name: crossly_connect
+description: >-
+  Connect a seller's marketplace account to Crossly from a Flutter app. The login runs in a WebView whose
+  marketplace traffic goes through the seller's own IP-pinned Crossly proxy. Headless, iOS 17+ and Android.
+version: 0.1.0
+homepage: https://crossly.net/partners
+repository: https://github.com/crossly-dev/crossly-connect-flutter
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+  flutter: ">=3.10.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: net.crossly.connect.flutter
+        pluginClass: CrosslyConnectPlugin
+      ios:
+        pluginClass: CrosslyConnectPlugin
