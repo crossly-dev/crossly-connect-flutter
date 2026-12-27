@@ -94,6 +94,19 @@ Widget host(ConnectSession s, List<ConnectResult> results, {String? scheme}) => 
       ),
     );
 
+/// testWidgets that unmounts the tree and lets the queued route teardown finish inside the test's own fake-async
+/// zone. CrosslyConnectView serialises native route calls on a static queue; a teardown left to the framework's
+/// end-of-test unmount would never run and would block every later test's route calls.
+void viewTest(String description, Future<void> Function(WidgetTester tester) body) {
+  testWidgets(description, (tester) async {
+    await body(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+    for (var i = 0; i < 10; i++) {
+      await tester.pump();
+    }
+  });
+}
+
 void main() {
   late FakePlatform fake;
 
@@ -128,7 +141,7 @@ void main() {
   });
 
   group('CrosslyConnectView', () {
-    testWidgets('blocks without a relay and never applies a route', (tester) async {
+    viewTest('blocks without a relay and never applies a route', (tester) async {
       final results = <ConnectResult>[];
       await tester.pumpWidget(host(session(withRelay: false), results));
       await tester.pump();
@@ -137,7 +150,7 @@ void main() {
       expect(fake.calls, isNot(contains('applyRoute')));
     });
 
-    testWidgets('blocks when the device cannot proxy', (tester) async {
+    viewTest('blocks when the device cannot proxy', (tester) async {
       fake.cap = const NativeCapability(supported: false, reason: 'ios_too_old');
       final results = <ConnectResult>[];
       await tester.pumpWidget(host(session(), results));
@@ -148,7 +161,7 @@ void main() {
       expect(fake.calls, isNot(contains('applyRoute')));
     });
 
-    testWidgets('blocks and clears the route when applying it fails', (tester) async {
+    viewTest('blocks and clears the route when applying it fails', (tester) async {
       fake.applyThrows = true;
       final results = <ConnectResult>[];
       await tester.pumpWidget(host(session(), results));
@@ -160,7 +173,7 @@ void main() {
       expect(fake.calls.last, 'clearRoute');
     });
 
-    testWidgets('OAuth sessions open the authorize URL and report the outcome', (tester) async {
+    viewTest('OAuth sessions open the authorize URL and report the outcome', (tester) async {
       fake.auth = const AuthSessionResult(type: 'success', url: 'myapp://done?ok=1');
       final results = <ConnectResult>[];
       await tester.pumpWidget(host(session(oauth: true), results, scheme: 'myapp'));
@@ -173,7 +186,7 @@ void main() {
       expect(find.text('done'), findsOneWidget);
     });
 
-    testWidgets('a dismissed auth session reports dismissed', (tester) async {
+    viewTest('a dismissed auth session reports dismissed', (tester) async {
       fake.auth = const AuthSessionResult(type: 'dismissed');
       final results = <ConnectResult>[];
       await tester.pumpWidget(host(session(oauth: true), results));
@@ -182,7 +195,7 @@ void main() {
       expect((results.single as ConnectResultOAuth).outcome, OAuthOutcome.dismissed);
     });
 
-    testWidgets('unmounting clears the route', (tester) async {
+    viewTest('unmounting clears the route', (tester) async {
       fake.cap = const NativeCapability(supported: false, reason: 'unsupported');
       await tester.pumpWidget(host(session(), <ConnectResult>[]));
       await tester.pump();
