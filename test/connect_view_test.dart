@@ -168,6 +168,8 @@ void main() {
       for (var i = 0; i < 5; i++) {
         await tester.pump();
       }
+      debugPrint('DBG calls=${fake.calls} results=$results');
+      debugDumpApp();
       expect(find.text('blocked:proxy_apply_failed'), findsOneWidget);
       expect((results.single as ConnectResultBlocked).reason, BlockedReason.proxyApplyFailed);
       expect(fake.calls.last, 'clearRoute');
