@@ -1,6 +1,7 @@
 // The paths of CrosslyConnectView that end before a WebView exists (blocked, OAuth) plus canProxy(), over a fake
 // native platform. The login itself needs a device (README "Device checks").
 import 'package:crossly_connect/crossly_connect.dart';
+import 'package:crossly_connect/src/connect_view.dart' show resetRouteQueueForTesting;
 import 'package:crossly_connect/src/cookies.dart';
 import 'package:crossly_connect/src/platform.dart';
 import 'package:crossly_connect/src/relay.dart';
@@ -12,7 +13,6 @@ class FakePlatform extends CrosslyConnectPlatform {
   NativeCapability cap = const NativeCapability(supported: true);
   bool applyThrows = false;
   AuthSessionResult auth = const AuthSessionResult(type: 'opened');
-  static final trace = <String>[];
   final calls = <String>[];
   final applied = <NativeRoute>[];
 
@@ -37,10 +37,7 @@ class FakePlatform extends CrosslyConnectPlatform {
   }
 
   @override
-  Future<void> clearRoute({String? session}) async {
-    trace.add('clearRoute-start');
-    calls.add('clearRoute');
-  }
+  Future<void> clearRoute({String? session}) async => calls.add('clearRoute');
 
   @override
   Future<List<JarRead>> readCookies(List<String> urls, {String? session}) async {
@@ -103,14 +100,11 @@ Widget host(ConnectSession s, List<ConnectResult> results, {String? scheme}) => 
 /// end-of-test unmount would never run and would block every later test's route calls.
 void viewTest(String description, Future<void> Function(WidgetTester tester) body) {
   testWidgets(description, (tester) async {
-    FakePlatform.trace.add('TEST $description');
     await body(tester);
-    FakePlatform.trace.add('body done');
     await tester.pumpWidget(const SizedBox.shrink());
     for (var i = 0; i < 10; i++) {
       await tester.pump();
     }
-    FakePlatform.trace.add('end');
   });
 }
 
@@ -119,6 +113,7 @@ void main() {
 
   setUp(() {
     fake = FakePlatform();
+    resetRouteQueueForTesting();
     // flutter_test's default target platform is Android: the view and canProxy() take the Android path.
     CrosslyConnectPlatform.instance = fake;
   });
@@ -175,7 +170,6 @@ void main() {
       for (var i = 0; i < 5; i++) {
         await tester.pump();
       }
-      debugPrint('DBG calls=${fake.calls} trace=${FakePlatform.trace}');
       expect(find.text('blocked:proxy_apply_failed'), findsOneWidget);
       expect((results.single as ConnectResultBlocked).reason, BlockedReason.proxyApplyFailed);
       expect(fake.calls.last, 'clearRoute');
