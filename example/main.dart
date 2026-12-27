@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 
 void main() => runApp(
       const MaterialApp(
-        home: Scaffold(body: Center(child: Text('Push ConnectScreen(sessionJson: ...) with your server's session.'))),
+        home: Scaffold(body: Center(child: Text("Push ConnectScreen(sessionJson: ...) with your server's session."))),
       ),
     );
 
