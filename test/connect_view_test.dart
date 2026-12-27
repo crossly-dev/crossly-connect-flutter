@@ -12,6 +12,7 @@ class FakePlatform extends CrosslyConnectPlatform {
   NativeCapability cap = const NativeCapability(supported: true);
   bool applyThrows = false;
   AuthSessionResult auth = const AuthSessionResult(type: 'opened');
+  static final trace = <String>[];
   final calls = <String>[];
   final applied = <NativeRoute>[];
 
@@ -36,7 +37,10 @@ class FakePlatform extends CrosslyConnectPlatform {
   }
 
   @override
-  Future<void> clearRoute({String? session}) async => calls.add('clearRoute');
+  Future<void> clearRoute({String? session}) async {
+    trace.add('clearRoute-start');
+    calls.add('clearRoute');
+  }
 
   @override
   Future<List<JarRead>> readCookies(List<String> urls, {String? session}) async {
@@ -99,11 +103,14 @@ Widget host(ConnectSession s, List<ConnectResult> results, {String? scheme}) => 
 /// end-of-test unmount would never run and would block every later test's route calls.
 void viewTest(String description, Future<void> Function(WidgetTester tester) body) {
   testWidgets(description, (tester) async {
+    FakePlatform.trace.add('TEST ${description}');
     await body(tester);
+    FakePlatform.trace.add('body done');
     await tester.pumpWidget(const SizedBox.shrink());
     for (var i = 0; i < 10; i++) {
       await tester.pump();
     }
+    FakePlatform.trace.add('end');
   });
 }
 
@@ -168,8 +175,7 @@ void main() {
       for (var i = 0; i < 5; i++) {
         await tester.pump();
       }
-      debugPrint('DBG calls=${fake.calls} results=$results');
-      debugDumpApp();
+      debugPrint('DBG calls=${fake.calls} trace=${FakePlatform.trace}');
       expect(find.text('blocked:proxy_apply_failed'), findsOneWidget);
       expect((results.single as ConnectResultBlocked).reason, BlockedReason.proxyApplyFailed);
       expect(fake.calls.last, 'clearRoute');
