@@ -103,7 +103,7 @@ Widget host(ConnectSession s, List<ConnectResult> results, {String? scheme}) => 
 /// end-of-test unmount would never run and would block every later test's route calls.
 void viewTest(String description, Future<void> Function(WidgetTester tester) body) {
   testWidgets(description, (tester) async {
-    FakePlatform.trace.add('TEST ${description}');
+    FakePlatform.trace.add('TEST $description');
     await body(tester);
     FakePlatform.trace.add('body done');
     await tester.pumpWidget(const SizedBox.shrink());
