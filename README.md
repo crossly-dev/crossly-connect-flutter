@@ -1,4 +1,45 @@
-# crossly_connect
+<p align="center">
+  <a href="https://crossly.net"><img src="https://crossly.net/logo.png" alt="Crossly" height="64"></a>
+</p>
+<h1 align="center">crossly_connect</h1>
+<p align="center">Crossly Connect SDK for Flutter: let a seller connect a marketplace account from your app, through their own IP-pinned Crossly proxy. For Crossly partners.</p>
+<p align="center">
+  <a href="https://crossly.net"><img src="https://raw.githubusercontent.com/crossly-dev/.github/main/badges/official-sdk.svg" alt="Official Crossly SDK" height="28"></a><br>
+  <a href="https://github.com/crossly-dev/crossly-connect-flutter/actions/workflows/ci.yml"><img src="https://github.com/crossly-dev/crossly-connect-flutter/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/crossly-dev/crossly-connect-flutter/blob/main/LICENSE"><img src="https://img.shields.io/github/license/crossly-dev/crossly-connect-flutter" alt="License"></a>
+</p>
+<p align="center">
+  <a href="https://crossly.net/docs">Docs</a> ·
+  <a href="https://crossly.net/docs/partner-connect-sdks">Guide</a> ·
+  <a href="https://crossly.net/register">Free account</a> ·
+  <a href="https://github.com/crossly-dev">All Crossly repos</a>
+</p>
+
+## Quick start
+
+> **Partner access:** this SDK needs a Crossly partner key (used server-side only). [Request access](https://crossly.net/partners).
+
+```yaml
+dependencies:
+  crossly_connect:
+    git:
+      url: https://github.com/crossly-dev/crossly-connect-flutter.git
+      ref: v0.1.0
+```
+
+(A pub.dev release will follow; then `crossly_connect: ^0.1.0` works.)
+
+```sh
+flutter pub get
+cd ios && pod install
+```
+
+No other packages are needed (no `webview_flutter`, no cookie manager): the plugin carries its own WebView, cookie
+reader and OAuth opener. Its only Dart dependency is `http`.
+
+Then open a login with the connect session your server creates. See [Usage](#usage).
+
+## Overview
 
 Connect a seller's marketplace account (Poshmark, Mercari, Depop, Vinted, …) to Crossly from your Flutter app. The
 seller signs in inside a WebView whose marketplace traffic goes through **that seller's own IP-pinned Crossly
@@ -9,8 +50,6 @@ Headless: the widget draws only the WebView. Every header, button, message and l
 builders. There is no Crossly branding or copy in the package.
 
 The Flutter twin of `@crossly/connect-react-native`: same session JSON, same calls, same behaviour.
-
-> **Partner access:** this SDK needs a Crossly partner key (used server-side only). Request access at https://crossly.net/partners.
 
 ## The rule: no proxy, no login
 
@@ -41,26 +80,6 @@ Before iOS 17 there is no public API to route a `WKWebView` through a proxy, and
 Review. So below iOS 17 there is no login at all, not a degraded one: check `canProxy()` and show your alternative.
 Do not lower the bar by opening the marketplace in Safari or a plain WebView yourself; a session born on the phone's
 IP is worse than no session.
-
-## Install
-
-```yaml
-dependencies:
-  crossly_connect:
-    git:
-      url: https://github.com/crossly-dev/crossly-connect-flutter.git
-      ref: v0.1.0
-```
-
-(A pub.dev release will follow; then `crossly_connect: ^0.1.0` works.)
-
-```sh
-flutter pub get
-cd ios && pod install
-```
-
-No other packages are needed (no `webview_flutter`, no cookie manager): the plugin carries its own WebView, cookie
-reader and OAuth opener. Its only Dart dependency is `http`.
 
 ## The flow
 
@@ -250,3 +269,13 @@ blocked / OAuth paths. These need real devices before relying on them:
 ## License
 
 MIT
+
+---
+
+<p align="center">
+  <a href="https://crossly.net"><img src="https://raw.githubusercontent.com/crossly-dev/.github/main/badges/crossly.svg" alt="Crossly"></a>
+</p>
+<p align="center">
+  <b>Crossly</b>: list once, sell everywhere.<br>
+  <a href="https://crossly.net">Website</a> · <a href="https://crossly.net/docs">API docs</a> · <a href="https://github.com/crossly-dev/crossly-sdk">SDK</a> · <a href="https://github.com/crossly-dev/crossly-cli">CLI</a> · <a href="https://github.com/crossly-dev/crossly-mcp">MCP</a> · <a href="https://github.com/crossly-dev">All repos</a>
+</p>
