@@ -95,16 +95,13 @@ Widget host(ConnectSession s, List<ConnectResult> results, {String? scheme}) => 
       ),
     );
 
-/// testWidgets that unmounts the tree and lets the queued route teardown finish inside the test's own fake-async
-/// zone. CrosslyConnectView serialises native route calls on a static queue; a teardown left to the framework's
-/// end-of-test unmount would never run and would block every later test's route calls.
+/// testWidgets with a fresh route queue. CrosslyConnectView serialises native route calls on a static future chain
+/// that outlives the widget; the chain's last future belongs to the previous test's fake-async zone, whose
+/// microtasks never run again. Resetting inside the test's own zone gives every test a chain it can drive.
 void viewTest(String description, Future<void> Function(WidgetTester tester) body) {
   testWidgets(description, (tester) async {
+    resetRouteQueueForTesting();
     await body(tester);
-    await tester.pumpWidget(const SizedBox.shrink());
-    for (var i = 0; i < 10; i++) {
-      await tester.pump();
-    }
   });
 }
 
@@ -113,7 +110,6 @@ void main() {
 
   setUp(() {
     fake = FakePlatform();
-    resetRouteQueueForTesting();
     // flutter_test's default target platform is Android: the view and canProxy() take the Android path.
     CrosslyConnectPlatform.instance = fake;
   });
