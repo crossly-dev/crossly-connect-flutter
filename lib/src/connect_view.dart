@@ -256,7 +256,9 @@ class _CrosslyConnectViewState extends State<CrosslyConnectView> {
       _block(BlockedReason.relayUnavailable);
       return;
     }
+    debugPrint('P before canProxy');
     final cap = await CrosslyConnect.canProxy();
+    debugPrint('P after canProxy live=${_live(gen)} ok=${cap.ok}');
     if (!_live(gen)) return;
     if (!cap.ok) {
       _block(BlockedReason.fromCanProxy(cap.reason));
@@ -275,6 +277,7 @@ class _CrosslyConnectViewState extends State<CrosslyConnectView> {
       }
       if (!_live(gen)) return;
     }
+    debugPrint('P renewalDone exp=${current.expiresAt} now=${DateTime.now()}');
     final route = nativeRouteOf(current);
     if (route == null) {
       _block(BlockedReason.relayUnavailable);
@@ -282,6 +285,7 @@ class _CrosslyConnectViewState extends State<CrosslyConnectView> {
     }
 
     String? nativeSession;
+    debugPrint('P queueing');
     try {
       final applied = await _RouteQueue.run(() async {
         if (!_live(gen)) return false; // closed before our turn: the teardown's clear is already queued
