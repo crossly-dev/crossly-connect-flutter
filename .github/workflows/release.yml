@@ -1,37 +1,111 @@
+# Release crossly_connect: checks, a GitHub release with signed build provenance, and the upload to pub.dev.
+#
+# The upload uses pub.dev "automated publishing" (https://dart.dev/tools/pub/automated-publishing): pub.dev trusts
+# GitHub's OIDC token, so no secret or variable is stored here. pub.dev accepts it only from a run whose ref is a TAG
+# matching the pattern on the package's Admin page (v{{version}}), started by a tag push or by a workflow_dispatch on
+# that tag. To release: set `version:` in pubspec.yaml, add the CHANGELOG entry, merge, then
+#   git tag v1.2.3 && git push origin v1.2.3
+#
+# Run workflow (workflow_dispatch) on a tag repeats a release that stopped half way: an existing GitHub release and a
+# version already on pub.dev are both skipped. With dry_run ticked it runs on any ref and stops before the GitHub
+# release and the upload.
 name: Release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Stop before the GitHub release and the pub.dev upload
+        type: boolean
+        default: false
 permissions:
   contents: write
-  id-token: write
+  id-token: write # the OIDC token pub.dev authenticates
   attestations: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+env:
+  FLUTTER_VERSION: '3.32.8' # the version ci.yml pins
+  DRY_RUN: ${{ inputs.dry_run && 'true' || 'false' }}
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: The tag is the version being released
+        if: env.DRY_RUN != 'true'
+        run: |
+          [ "$GITHUB_REF_TYPE" = tag ] || { echo "::error::a release runs on a tag (pub.dev refuses any other ref); this run is on $GITHUB_REF"; exit 1; }
+          version=$(sed -n 's/^version: *//p' pubspec.yaml | head -1)
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::pubspec.yaml is version $version but the tag is $GITHUB_REF_NAME"; exit 1; }
+      # Asks GitHub for the OIDC token (audience https://pub.dev), exports it as PUB_TOKEN and registers it with
+      # `dart pub token add https://pub.dev --env-var PUB_TOKEN`. It comes before the Flutter step so that Flutter's own
+      # dart is the one on PATH afterwards.
+      - uses: dart-lang/setup-dart@v1
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.32.8'
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - name: OIDC token for pub.dev
+        run: |
+          [ -n "${PUB_TOKEN:-}" ] || { echo "::error::dart-lang/setup-dart exported no PUB_TOKEN (is id-token: write granted?)"; exit 1; }
+          python3 - <<'PY'
+          import base64, json, os
+          p = os.environ['PUB_TOKEN'].split('.')[1]
+          c = json.loads(base64.urlsafe_b64decode(p + '=' * (-len(p) % 4)))
+          print('what pub.dev reads from the token:')
+          for k in ('iss', 'aud', 'repository', 'ref', 'ref_type', 'event_name', 'environment', 'workflow_ref'):
+              print(f'  {k}: {c.get(k)}')
+          PY
+          # Flutter's dart (the one on PATH now) must see the token that setup-dart's dart registered.
+          dart pub token list | grep -q 'https://pub.dev' || { echo "::error::$(command -v dart) has no pub.dev token registered"; exit 1; }
+          echo "pub.dev token is registered for $(command -v dart)"
+      - run: flutter --version
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
       - run: flutter pub publish --dry-run
+      # Asks pub.dev for an upload session with the token and does not use it: nothing is uploaded. pub.dev checks the
+      # token itself here; the package's own settings (repository, tag pattern, events) are checked on a real upload.
+      - name: pub.dev accepts the token (dry run)
+        if: env.DRY_RUN == 'true'
+        run: |
+          code=$(curl -sS -o "$RUNNER_TEMP/session.json" -w '%{http_code}' -H "Authorization: Bearer $PUB_TOKEN" \
+            -H 'Accept: application/vnd.pub.v2+json' https://pub.dev/api/packages/versions/new)
+          echo "GET https://pub.dev/api/packages/versions/new -> HTTP $code"
+          if [ "$code" = 200 ]; then
+            echo "pub.dev authenticated the GitHub OIDC token"
+          else
+            cat "$RUNNER_TEMP/session.json"; echo
+            exit 1
+          fi
       - name: Source archive
-        run: git archive --format=tar.gz --prefix=crossly_connect/ -o crossly_connect.tar.gz HEAD
+        run: git archive --format=tar.gz --prefix=crossly_connect/ -o "$RUNNER_TEMP/crossly_connect.tar.gz" HEAD
       - uses: actions/attest-build-provenance@v2
+        if: env.DRY_RUN != 'true'
         with:
-          subject-path: crossly_connect.tar.gz
+          subject-path: ${{ runner.temp }}/crossly_connect.tar.gz
       - name: GitHub release
+        if: env.DRY_RUN != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" crossly_connect.tar.gz --generate-notes --title "$GITHUB_REF_NAME"
-      # pub.dev: enabled by setting repo variable PUBLISH_PUB=true (automated publishing via OIDC must be enabled on pub.dev).
-      - name: Publish to pub.dev
-        if: ${{ vars.PUBLISH_PUB == 'true' }}
         run: |
-          dart pub token add https://pub.dev --env-var PUB_TOKEN 2>/dev/null || true
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "GitHub release $GITHUB_REF_NAME already exists: skipped"
+          else
+            gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/crossly_connect.tar.gz" --generate-notes --title "$GITHUB_REF_NAME" --verify-tag
+          fi
+      - name: Publish to pub.dev
+        if: env.DRY_RUN != 'true'
+        run: |
+          version=$(sed -n 's/^version: *//p' pubspec.yaml | head -1)
+          if curl -fsS -o /dev/null "https://pub.dev/api/packages/crossly_connect/versions/$version" 2>/dev/null; then
+            echo "crossly_connect $version is already on pub.dev: skipped"
+            exit 0
+          fi
           flutter pub publish --force
+          echo "published crossly_connect $version: https://pub.dev/packages/crossly_connect/versions/$version"
