@@ -19,15 +19,17 @@
 
 > **Partner access:** this SDK needs a Crossly partner key (used server-side only). [Request access](https://crossly.net/partners).
 
-```yaml
-dependencies:
-  crossly_connect:
-    git:
-      url: https://github.com/crossly-dev/crossly-connect-flutter.git
-      ref: v0.1.0
+```sh
+flutter pub add crossly_connect
 ```
 
-(A pub.dev release will follow; then `crossly_connect: ^0.1.0` works.)
+or in `pubspec.yaml`:
+
+```yaml
+dependencies:
+  crossly_connect: ^0.1.0
+```
+
 
 ```sh
 flutter pub get

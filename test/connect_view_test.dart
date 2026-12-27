@@ -1,6 +1,7 @@
 // The paths of CrosslyConnectView that end before a WebView exists (blocked, OAuth) plus canProxy(), over a fake
 // native platform. The login itself needs a device (README "Device checks").
 import 'package:crossly_connect/crossly_connect.dart';
+import 'package:crossly_connect/src/connect_view.dart' show resetRouteQueueForTesting;
 import 'package:crossly_connect/src/cookies.dart';
 import 'package:crossly_connect/src/platform.dart';
 import 'package:crossly_connect/src/relay.dart';
@@ -94,6 +95,16 @@ Widget host(ConnectSession s, List<ConnectResult> results, {String? scheme}) => 
       ),
     );
 
+/// testWidgets with a fresh route queue. CrosslyConnectView serialises native route calls on a static future chain
+/// that outlives the widget; the chain's last future belongs to the previous test's fake-async zone, whose
+/// microtasks never run again. Resetting inside the test's own zone gives every test a chain it can drive.
+void viewTest(String description, Future<void> Function(WidgetTester tester) body) {
+  testWidgets(description, (tester) async {
+    resetRouteQueueForTesting();
+    await body(tester);
+  });
+}
+
 void main() {
   late FakePlatform fake;
 
@@ -128,7 +139,7 @@ void main() {
   });
 
   group('CrosslyConnectView', () {
-    testWidgets('blocks without a relay and never applies a route', (tester) async {
+    viewTest('blocks without a relay and never applies a route', (tester) async {
       final results = <ConnectResult>[];
       await tester.pumpWidget(host(session(withRelay: false), results));
       await tester.pump();
@@ -137,7 +148,7 @@ void main() {
       expect(fake.calls, isNot(contains('applyRoute')));
     });
 
-    testWidgets('blocks when the device cannot proxy', (tester) async {
+    viewTest('blocks when the device cannot proxy', (tester) async {
       fake.cap = const NativeCapability(supported: false, reason: 'ios_too_old');
       final results = <ConnectResult>[];
       await tester.pumpWidget(host(session(), results));
@@ -148,7 +159,7 @@ void main() {
       expect(fake.calls, isNot(contains('applyRoute')));
     });
 
-    testWidgets('blocks and clears the route when applying it fails', (tester) async {
+    viewTest('blocks and clears the route when applying it fails', (tester) async {
       fake.applyThrows = true;
       final results = <ConnectResult>[];
       await tester.pumpWidget(host(session(), results));
@@ -160,7 +171,7 @@ void main() {
       expect(fake.calls.last, 'clearRoute');
     });
 
-    testWidgets('OAuth sessions open the authorize URL and report the outcome', (tester) async {
+    viewTest('OAuth sessions open the authorize URL and report the outcome', (tester) async {
       fake.auth = const AuthSessionResult(type: 'success', url: 'myapp://done?ok=1');
       final results = <ConnectResult>[];
       await tester.pumpWidget(host(session(oauth: true), results, scheme: 'myapp'));
@@ -173,7 +184,7 @@ void main() {
       expect(find.text('done'), findsOneWidget);
     });
 
-    testWidgets('a dismissed auth session reports dismissed', (tester) async {
+    viewTest('a dismissed auth session reports dismissed', (tester) async {
       fake.auth = const AuthSessionResult(type: 'dismissed');
       final results = <ConnectResult>[];
       await tester.pumpWidget(host(session(oauth: true), results));
@@ -182,7 +193,7 @@ void main() {
       expect((results.single as ConnectResultOAuth).outcome, OAuthOutcome.dismissed);
     });
 
-    testWidgets('unmounting clears the route', (tester) async {
+    viewTest('unmounting clears the route', (tester) async {
       fake.cap = const NativeCapability(supported: false, reason: 'unsupported');
       await tester.pumpWidget(host(session(), <ConnectResult>[]));
       await tester.pump();

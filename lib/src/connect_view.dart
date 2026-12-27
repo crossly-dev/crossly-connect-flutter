@@ -152,6 +152,10 @@ abstract final class _RouteQueue {
   }
 }
 
+/// Test isolation only: forgets any route operation still queued by a previous test (its fake-async zone is gone).
+@visibleForTesting
+void resetRouteQueueForTesting() => _RouteQueue._tail = Future<void>.value();
+
 class _CrosslyConnectViewState extends State<CrosslyConnectView> {
   CrosslyConnectPhase _phase = CrosslyConnectPhase.preparing;
   BlockedReason _blockedReason = BlockedReason.unsupported;
